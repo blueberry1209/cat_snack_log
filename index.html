@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>겨우리 간식 기록장 🐾</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        /* 치즈냥이 파스텔 옐로우 테마 디자인 */
+        body { 
+            background-color: #fffde9; /* 눈이 편안한 파스텔 옐로우 */
+            color: #4a3b32; /* 따뜻한 짙은 갈색 텍스트 */
+            font-family: 'Malgun Gothic', sans-serif; 
+            padding: 20px; 
+            margin: 0 auto;
+            max-width: 480px; /* 모바일 맞춤형 반응형 폭 */
+            box-sizing: border-box;
+        }
+        
+        .container {
+            background-color: #ffffff;
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 8px 16px rgba(223, 210, 180, 0.3);
+        }
+
+        /* 헤더 및 마스코트 스타일 */
+        .header { 
+            display: flex; 
+            flex-direction: column;
+            align-items: center; 
+            margin-bottom: 25px; 
+            text-align: center;
+        }
+        
+        .mascot-img {
+            width: 140px;
+            height: 140px;
+            object-fit: cover;
+            border-radius: 50%;
+            border: 4px solid #ffd257;
+            /* 부드러운 노란색 글로우 효과 */
+            box-shadow: 0 0 15px #ffe699; 
+            margin-bottom: 10px;
+        }
+
+        h2 {
+            margin: 5px 0;
+            font-size: 24px;
+            color: #d37315;
+        }
+
+        /* 입력 창 및 기록 버튼 */
+        .input-group { 
+            display: flex; 
+            gap: 8px; 
+            margin-bottom: 12px; 
+        }
+        
+        input { 
+            flex: 1; 
+            padding: 12px; 
+            border: 2px solid #ffe89e;
+            border-radius: 12px;
+            outline: none;
+            font-size: 15px;
+            background-color: #fffdf6;
+        }
+        input:focus {
+            border-color: #ffd257;
+        }
+        
+        /* 귀여운 라운드 버튼 공통 스타일 */
+        button { 
+            padding: 12px 18px; 
+            background-color: #ffca36; /* 짙은 노란색 */
+            color: #4a3b32;
+            border: none;
+            border-radius: 12px;
+            font-weight: bold;
+            cursor: pointer; 
+            transition: all 0.2s;
+            font-size: 15px;
+        }
+        button:hover {
+            background-color: #ffb800;
+            transform: scale(1.02);
+        }
+
+        /* 퀵 입력 버튼 그룹 */
+        .quick-buttons {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 25px;
+            justify-content: space-between;
+        }
+        .quick-btn {
+            flex: 1;
+            padding: 8px 5px;
+            background-color: #fff3d1;
+            border: 1px solid #ffe085;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: normal;
+        }
+        .quick-btn:hover {
+            background-color: #ffca36;
+        }
+
+        /* 간식 기록 목록 스타일 */
+        ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        
+        li { 
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 5px;
+            /* 목록 항목 사이 옅은 분홍색 점선 */
+            border-bottom: 1px dashed #ffb6c1; 
+            font-size: 16px;
+        }
+        
+        .snack-info {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        .snack-time {
+            font-size: 12px;
+            color: #9e9188; /* 보기 편한 옅은 회색 조의 글씨 */
+        }
+
+        .delete-btn {
+            background: none;
+            border: none;
+            padding: 4px 8px;
+            font-size: 14px;
+            cursor: pointer;
+            border-radius: 6px;
+        }
+        .delete-btn:hover {
+            background-color: #ffe3e3;
+            transform: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="header">
+            <img src="겨울이_냠냠.png" alt="겨우리 마스코트" class="mascot-img">
+            <h2>🧀 겨울이 간식 기록장</h2>
+        </div>
+
+        <div class="input-group">
+            <input type="text" id="snackInput" placeholder="어떤 간식을 먹었나요?냥">
+            <button onclick="addSnack()">기록하기</button>
+        </div>
+
+        <div class="quick-buttons">
+            <button class="quick-btn" onclick="quickAddSnack('츄르 💖')">츄르 💖</button>
+            <button class="quick-btn" onclick="quickAddSnack('참치 🐟')">참치 🐟</button>
+            <button class="quick-btn" onclick="quickAddSnack('연어 🍣')">연어 🍣</button>
+        </div>
+
+        <ul id="snackList"></ul>
+    </div>
+
+    <script>
+        // 1. Supabase 연결 설정 (기존 프로젝트의 정보를 꼭 입력해 주세요!)
+        const SUPABASE_URL = 'https://eqlnsdegrnmpdkghrvdw.supabase.co/';
+        const SUPABASE_KEY = 'sb_publishable_xRgkkPe2Zd8bmxudBlLQxA_r0Q5hBbM';
+        const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // 2. 시간 데이터 변환 함수 (예: 오후 3:15 형식)
+        function formatTime(isoString) {
+            const date = new Date(isoString);
+            return date.toLocaleTimeString('ko-KR', { 
+                hour: 'numeric', 
+                minute: '2-digit', 
+                hour12: true 
+            });
+        }
+
+        // 3. 데이터 불러오기 함수 (Select)
+        async function fetchSnacks() {
+            const { data, error } = await db
+                .from('snacks')
+                .select('*')
+                .order('created_at', { ascending: false });
+            
+            if (error) {
+                console.error('데이터 가져오기 실패:', error);
+                return;
+            }
+
+            const list = document.getElementById('snackList');
+            list.innerHTML = '';
+            
+            if (data) {
+                data.forEach(item => {
+                    const li = document.createElement('li');
+                    
+                    // 간식 정보 영역 (이름 + 시간)
+                    const infoDiv = document.createElement('div');
+                    infoDiv.className = 'snack-info';
+                    infoDiv.innerHTML = `
+                        <span class="snack-name">${item.snack_name} 🐾</span>
+                        <span class="snack-time">${formatTime(item.created_at)}</span>
+                    `;
+                    
+                    // 삭제 버튼 영역 (Delete)
+                    const delBtn = document.createElement('button');
+                    delBtn.className = 'delete-btn';
+                    delBtn.textContent = '❌';
+                    delBtn.onclick = () => deleteSnack(item.id);
+
+                    li.appendChild(infoDiv);
+                    li.appendChild(delBtn);
+                    list.appendChild(li);
+                });
+            }
+        }
+
+        // 4. 일반 텍스트 입력 저장 함수 (Insert)
+        async function addSnack() {
+            const input = document.getElementById('snackInput');
+            const snackName = input.value.trim();
+            
+            if (!snackName) return alert('간식 이름을 입력해주세요!');
+
+            const { error } = await db.from('snacks').insert([{ snack_name: snackName }]);
+            if (error) {
+                alert('저장 실패!');
+                console.error(error);
+            } else {
+                input.value = '';
+                fetchSnacks(); 
+            }
+        }
+
+        // 5. 퀵 버튼 전용 즉시 저장 함수 (편의 기능)
+        async function quickAddSnack(name) {
+            const { error } = await db.from('snacks').insert([{ snack_name: name }]);
+            if (error) {
+                alert('퀵 저장 실패!');
+                console.error(error);
+            } else {
+                fetchSnacks(); 
+            }
+        }
+
+        // 6. 데이터 삭제 함수 (Delete)
+        async function deleteSnack(id) {
+            if (!confirm('정말 삭제할까요?')) return;
+
+            const { error } = await db.from('snacks').delete().eq('id', id);
+            if (error) {
+                alert('삭제 실패!');
+                console.error(error);
+            } else {
+                fetchSnacks(); 
+            }
+        }
+
+        // 앱이 시작될 때 목록을 처음으로 불러옵니다.
+        fetchSnacks();
+    </script>
+</body>
+</html>
